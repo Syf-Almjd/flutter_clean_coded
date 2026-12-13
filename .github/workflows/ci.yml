@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The app depends on a local path package (packages/clean_arch_kit) that is
+      # not committed yet. Without it `flutter pub get` cannot resolve, so the
+      # Flutter steps below run only when the package is present.
+      - name: Check local dependency
+        id: deps
+        run: |
+          if [ -f packages/clean_arch_kit/pubspec.yaml ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Dependency missing::packages/clean_arch_kit is not in the repository; skipping pub get, analyze and test. See README > Limitations and known issues."
+          fi
+
+      - uses: subosito/flutter-action@v2
+        if: steps.deps.outputs.ready == 'true'
+        with:
+          channel: stable
+          flutter-version: 3.38.5
+          cache: true
+
+      - name: Install dependencies
+        if: steps.deps.outputs.ready == 'true'
+        run: flutter pub get
+
+      # Analyze has never been run on this codebase in CI, so infos and
+      # warnings do not fail the build yet. Errors still do.
+      - name: Analyze
+        if: steps.deps.outputs.ready == 'true'
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        if: steps.deps.outputs.ready == 'true'
+        run: |
+          if [ -d test ]; then
+            flutter test
+          else
+            echo "::notice::No test/ directory yet; nothing to run."
+          fi
