@@ -1,239 +1,290 @@
-# <h2 align="center">Flutter Clean Architecture & Feature-First Engineered 🏗️</h2>
+# Flutter Clean Coded
 
-<p align="center">
-  <a href="https://flutter.dev">
-    <img src="https://img.shields.io/badge/Flutter-June%202026-02569B?logo=flutter&style=for-the-badge" alt="Flutter Version">
-  </a>
-  <a href="https://pub.dev">
-    <img src="https://img.shields.io/badge/Architecture-Clean%20%26%20Feature--First-FF6F00?logo=dart&style=for-the-badge" alt="Architecture Style">
-  </a>
-  <a href="LICENSE.md">
-    <img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="MIT License">
-  </a>
-  <a href="https://github.com/Syf-Almjd">
-    <img src="https://img.shields.io/badge/Created%20By-SaifAlmajd-blue?style=for-the-badge&logo=github" alt="Created By">
-  </a>
-</p>
-An enterprise-grade, highly scalable, clean, and modular Flutter application template structured according to modern Clean Architecture and Feature-First principles. Designed to support multiple development teams working in parallel.
+A Flutter starter template that organises an app by feature, with each feature split into data, domain and presentation layers.
 
+> **Status: work in progress, does not build from a fresh clone.** `pubspec.yaml` depends on a local package at `packages/clean_arch_kit`, and that folder is not in this repository (it has never been committed). `flutter pub get` therefore fails. See [Limitations and known issues](#limitations-and-known-issues).
 
----
+## What problem it solves
 
+Starting a Flutter app usually means wiring the same things again: dependency injection, routing, theming, localisation, local storage, an HTTP client, logging and a first auth flow. This repository collects that wiring in one place, laid out as `app/`, `core/`, `shared/` and `features/`, so a new app can start from a known structure rather than from `flutter create`.
 
-## 📖 Architectural Blueprint
+## Features
 
-This repository is designed around two core software engineering ideas:
-1. **Feature-First Structure**: All business capabilities are grouped into modular features. Grouping folders by feature makes it easy to scale codebases when adding/editing capabilities.
-2. **Clean Architecture inside Features**: Strict division between the presentation, domain, and data layers inside each feature module to isolate external data changes from business and UI layouts.
+### Implemented
 
-```text
-graph TD
-    subgraph Feature Block
-        Presentation[Presentation Layer: Widgets / Pages / BLoC / Cubit]
-        Domain[Domain Layer: Entities / UseCases / Repositories Abstract]
-        Data[Data Layer: Models / Repositories Impl / DataSources]
-        
-        Presentation --> Domain
-        Data --> Domain
+What the code in `lib/` does today:
+
+- **Feature-first layout.** Code is grouped under `lib/features/<feature>/`. The `auth` feature has all three layers (`data/`, `domain/`, `presentation/`); the other features currently have only a `presentation/` layer (`splash`, `intro`, `app_shell`) or only a `domain/` layer (`notifications`).
+- **Dependency injection with `get_it`.** `lib/app/di/service_locator.dart` registers `SharedPreferences`, `FlutterSecureStorage`, storage wrappers, a `Dio` instance, and the auth module (`AuthRemoteSource`, `AuthRepository`, `LoginUseCase`).
+- **Startup sequence.** `AppBootstrap.bootstrap()` in `lib/app/bootstrap.dart` runs DI, a Firebase hook (currently a no-op), the BLoC observer, Awesome Notifications setup, `.env` loading plus portrait-only orientation, and a custom `ErrorWidget.builder`.
+- **Routing with `go_router`.** `lib/app/router/app_router.dart` defines routes for `/`, `/loading`, `/intro`, `/auth`, `/email-verification`, `/forgot-password`, `/change-password` and `/app`, with a "Page not found" error page and a `TalkerRouteObserver`.
+- **Navigation cubit.** `NaviCubit` (`lib/shared/navigation/`) wraps the routes in named methods such as `navigateToIntro` and `navigateToChangePassword(email:, isAnon:)`, and emits `NaviState` values (`PagePushed`, `PagePopped`, ...). Its `pop` method falls back to `Navigator.pop` when the router cannot pop.
+- **Runtime language switching.** `LocaleCubit` holds an `AppLocale` (English, Chinese, Italian) and saves it to local storage. `context.translate(key)` looks the key up in a map in `lib/app/l10n/languages/`, ignoring case, and falls back to the key itself. English is the key text, so it has no map of its own.
+- **State management with `flutter_bloc`.** Cubits for navigation, locale and the auth page mode (`UserAuthPageCubit`). An `AppBlocObserver` logs BLoC lifecycle events in debug builds.
+- **Screens:** splash, intro/onboarding (`introduction_screen`), login and signup forms, email verification, forgot password, change password, and an `/app` shell that is a three-page `PageView` placeholder.
+- **Local notifications.** A basic Awesome Notifications channel plus a welcome notification helper.
+- **Storage wrappers.** `LocalStorageDatabase` (SharedPreferences) and `SecureStorageDatabase` (flutter_secure_storage), with JSON helpers for maps and lists.
+- **Freezed / json_serializable model.** `LoginModelRequest`, with its generated `.freezed.dart` and `.g.dart` files committed.
+
+### Planned / experimental
+
+These are present only as stubs, mock code or commented-out code:
+
+- **Real login call.** `AuthRemoteSourceImpl.login` waits one second and returns the string `'mock-jwt-token'`. The real Dio call is in a comment. The Login button in `LoginScreen` goes straight to `/app` and does not call `LoginUseCase`.
+- **Firebase.** `AppFirebaseSetup.init()` is empty (the `Firebase.initializeApp` and Crashlytics code is commented out). `firebase_core` is not in `pubspec.yaml`, but `firebase_options.dart` imports it and holds placeholder values.
+- **Push notifications (FCM).** Commented out in `app_notifications_setup.dart`.
+- **`ApiClient` HTTP helpers.** In `lib/core/network/api_client.dart` the `get`, `post`, `put` and `delete` functions are declared *inside* `addInterceptors()`, so nothing outside that method can call them.
+- **User status.** `UserUsecase.getUserStatus()` is marked as a dummy implementation and always yields `UserStatusType.newUser`.
+- **Main app content.** The `/app` shell shows three coloured placeholder pages.
+- **Shorebird code push.** `init.txt` and `shorebird.sh` contain setup notes, but `pubspec.yaml` lists a `shorebird.yaml` asset that is not in the repository.
+
+## Screenshots
+
+There are no screenshots in the repository. The only images are app assets (for example `assets/images/app_logo.png`).
+
+## Architecture
+
+The diagram follows the imports in `lib/`. Solid arrows are imports or calls that exist in the code; dotted arrows are dependencies that are registered or planned but not called from the UI yet.
+
+```mermaid
+flowchart TD
+    main["main.dart"] --> boot["app/bootstrap.dart<br/>AppBootstrap"]
+    boot --> di["app/di/service_locator.dart<br/>GetIt"]
+    boot --> setup["app/di/setup/*<br/>config, exception, firebase stub, notifications"]
+    main --> appw["app/app.dart<br/>MyApp + MaterialApp.router"]
+    appw --> router["app/router/app_router.dart<br/>GoRouter"]
+    appw --> locale["app/l10n/LocaleCubit"]
+
+    subgraph auth["features/auth"]
+        direction TB
+        subgraph pres["presentation"]
+            pages["pages + widgets<br/>Authentication, Login, Signup,<br/>EmailVerification, Forgot/ChangePassword"]
+            cubit["UserAuthPageCubit"]
+        end
+        subgraph dom["domain"]
+            entity["entities/UserEntity"]
+            repoIf["repositories/AuthRepository<br/>(interface)"]
+            uc["usecases/LoginUseCase"]
+            uuc["usecases/UserUsecase"]
+        end
+        subgraph data["data"]
+            repoImpl["repositories/AuthRepositoryImpl"]
+            ds["datasources/AuthRemoteSourceImpl<br/>(returns mock token)"]
+            models["models/*<br/>UserModel, LoginModelRequest, ..."]
+        end
+        pages --> cubit
+        uc --> repoIf
+        repoImpl -- implements --> repoIf
+        repoImpl --> ds
+        uuc --> models
     end
-    
-    app([app/ wiring: router, DI, theme, l10n]) -.-> Feature Block
-    core([core/ universal primitives: api_client, exceptions]) -.-> Feature Block
-    shared([shared/ reusable UI, db service wrappers]) -.-> Feature Block
+
+    router --> pages
+    di --> repoImpl
+    di --> ds
+    di --> uc
+    pages -.->|not wired yet| uc
+
+    subgraph shared["shared/"]
+        navi["navigation/NaviCubit"]
+        storage["services/local<br/>LocalStorageDatabase, SecureStorageDatabase"]
+        widgets["widgets/*"]
+    end
+
+    subgraph core["core/"]
+        net["network/api_client.dart, network_constants.dart"]
+        consts["constants, enums, extensions"]
+    end
+
+    pages --> navi
+    navi --> router
+    uuc --> storage
+    di --> storage
+    net --> uuc
+
+    kit[["clean_arch_kit (local package, missing)<br/>BaseRepository, UseCase, ApiResult,<br/>safeApiCall, BaseCubit, LocalStorage,<br/>SecureStorage, AppLogger"]]
+    repoIf --> kit
+    uc --> kit
+    repoImpl --> kit
+    cubit --> kit
+    storage --> kit
 ```
 
----
+### Layers inside a feature (as in `features/auth`)
 
-## 📁 Repository Directory Layout
+| Layer | Folder | What is there now |
+| --- | --- | --- |
+| Presentation | `presentation/pages`, `presentation/widgets`, `presentation/cubit` | Screens and forms, plus `UserAuthPageCubit`, which switches between the landing, login and signup views. |
+| Domain | `domain/entities`, `domain/repositories`, `domain/usecases` | `UserEntity` (plain Dart), the `AuthRepository` interface (`login`, `logout` returning `ApiResult`), `LoginUseCase`, and `UserUsecase`. |
+| Data | `data/datasources`, `data/models`, `data/repositories` | `AuthRemoteSource` + `AuthRemoteSourceImpl` (Dio, mocked), `AuthRepositoryImpl` (wraps calls in `safeApiCall`), and the request/user models. |
 
-The folder layout isolates system configuration, universal constants, shared components, and business features:
+Where the code does not follow the layer rules yet:
 
-```text
-lib/
-├── main.dart
-│
-├── app/                         # App-wide wiring and setup
-│   ├── app.dart                 # Root MaterialApp configuration (Reactive Locale builder)
-│   ├── bootstrap.dart           # App initialization flow & global BLoC providers
-│   ├── di/
-│   │   ├── service_locator.dart # Central dependency injection container (GetIt)
-│   │   └── setup/               # Startup setup modules (Firebase, Exception hooks, etc.)
-│   ├── l10n/
-│   │   ├── app_localizations.dart # Core dictionary lookups and BuildContext extension
-│   │   ├── locale_cubit.dart    # Reactive language state machine and storage manager
-│   │   └── languages/           # Structured translation dictionary maps
-│   ├── observers/
-│   │   └── app_bloc_observer.dart # System-wide BLoC lifecycle logger
-│   ├── theme/
-│   │   ├── app_theme.dart       # Theme build initialization
-│   │   ├── app_colors.dart      # Design token colors
-│   │   ├── app_fonts.dart       # Design typography sizing
-│   │   └── app_text_styles.dart # Design typography styles
-│   └── router/
-│       └── app_router.dart      # GoRouter URL routes configuration
-│
-├── core/                        # Universal primitives (no features or logic)
-│   ├── network/
-│   │   ├── api_client.dart      # Global HTTP handler (Dio wrapper)
-│   │   └── network_constants.dart
-│   ├── constants/
-│   │   ├── app_assets.dart      # Static asset paths
-│   │   ├── app_constants.dart   # General application parameters
-│   │   ├── app_lists.dart       # Global lists config (supported lang names, etc.)
-│   │   └── local_constants.dart # LocalStorage keys config
-│   ├── enums/
-│   │   └── app_enums.dart       # Shared enum types (AppLocale, NotificationsType)
-│   ├── extensions/
-│   │   └── app_extensions.dart  # Native types convenience extensions
-│   └── errors/
-│       └── failure.dart         # Pure domain failure classifications
-│
-├── shared/                      # Truly reusable UI widgets and database services
-│   ├── models/                  # App-wide generic models (ImageModel, response envelopes)
-│   ├── services/                # Local database wrappers (SharedPreferences, SecureStorage)
-│   ├── widgets/                 # Reusable layout templates, custom loaders, custom buttons
-│   └── helpers/                 # Independent helper code (maps, webviews, dates)
-│       └── navigation/
-│           ├── navi_cubit.dart  # Enhanced GoRouter-based navigation state container
-│           └── navi_state.dart
-│
-└── features/                    # Feature modules (Feature-First + Clean Architecture)
-    ├── auth/                    # Complete Auth feature example
-    │   ├── data/
-    │   │   ├── datasources/     # Remote and local credential retrieval sources
-    │   │   ├── models/          # Serializable models (JSON parser, Freezed schemas)
-    │   │   └── repositories/    # Repo implementations translating raw data models
-    │   ├── domain/
-    │   │   ├── entities/        # Pure entity definitions (e.g. UserEntity)
-    │   │   ├── repositories/    # Interfaces specifying database behavior
-    │   │   └── usecases/        # Single-responsibility logic units (Login, User Usecases)
-    │   └── presentation/
-    │       ├── cubit/           # State controllers (UserAuthPageCubit)
-    │       ├── pages/           # Base feature pages (Authentication, Passwords, etc.)
-    │       └── widgets/         # Custom feature views (LoginForm, SignupForm)
-    ├── splash/                  # Splash animations and initial load UI
-    ├── intro/                   # App onboarding screens
-    ├── settings/                # User preferences and user profiles
-    ├── feedback/                # In-app user issue reporting
-    └── notifications/           # Awesome Notifications setup
-```
+- `domain/usecases/user_usecase.dart` imports `data/models/user_model.dart` and the shared local-storage service. A strict clean-architecture domain layer would depend on neither.
+- `core/network/api_client.dart` imports `UserUsecase` from the auth feature, so `core/` depends on a feature.
 
----
+### Top-level folders
 
-## ⚡ Key Enhanced Subsystems
+- `app/` wires the app together: bootstrap, DI, router, theme, localisation and the BLoC observer.
+- `core/` holds constants, enums, extensions and networking.
+- `shared/` holds code reused across features: navigation cubit, storage services, response models and common widgets.
+- `features/` holds the feature modules.
 
-### 1. Dynamic Localization (l10n) Engine
-Translations are designed to be reactive, persistent, and easy to consume:
-- **`LocaleCubit`**: Governs current `AppLocale` states, automatically saving and loading preferences to/from the device's storage using `SharedPreferences`.
-- **Reactive Build Extension**: Added a `BuildContext` extension so you can write:
-  ```dart
-  Text(context.translate("Verify Email"))
-  ```
-  This automatically registers the widget to rebuild dynamically when the language changes.
-- **Root-level Rebuild**: Wrapped the root `MaterialApp.router` in a `BlocBuilder` responding to `LocaleCubit` changes. When a user switches languages, the entire app UI instantly updates.
+## Tech stack
 
-### 2. Unified Navigation Controller
-Navigation is centralized and managed within the application state:
-- **`NaviCubit`**: Centralizes GoRouter paths into descriptive, type-safe actions:
-  ```dart
-  NaviCubit.get(context).navigateToChangePassword(context, email: "test@example.com", isAnon: true);
-  ```
-- **Hybrid Popping System**: Refactored `pop` routing to dynamically check if the GoRouter stack can pop (`router.canPop()`), falling back automatically to the standard `Navigator.pop(context)` when dismissing modals, sheets, or dialogs.
-- **State Emitted Transitions**: Emits distinct `NaviState` states (e.g., `PagePushed`, `PagePopped`) for easy integration with analytics and navigation logging.
+Versions are the constraints in `pubspec.yaml`.
 
-### 3. Dependency Injection (DI)
-Managed cleanly using `GetIt` via a service locator setup:
-- Configured at `lib/app/di/service_locator.dart` where services, network layers, and feature-specific repositories/use cases are registered.
-- Keeps classes mockable and simple to instantiate during testing.
+| Purpose | Package |
+| --- | --- |
+| Dart SDK | `>=3.5.0 <4.0.0` |
+| State management | `flutter_bloc ^9.1.1`, `equatable ^2.0.7` |
+| Routing | `go_router ^14.3.0` |
+| Dependency injection | `get_it ^8.0.3` |
+| Networking | `dio ^5.8.0+1`, `pretty_dio_logger ^1.4.0`, `internet_connection_checker_plus ^2.7.2` |
+| Storage | `shared_preferences ^2.5.3`, `flutter_secure_storage ^9.2.4` |
+| Config | `flutter_dotenv ^5.2.1` |
+| Notifications | `awesome_notifications ^0.10.1` |
+| Logging | `talker_flutter ^4.0.0` |
+| Models / codegen | `freezed_annotation ^2.4.4`, `json_annotation ^4.9.0`, `freezed ^2.5.7`, `json_serializable ^6.8.0`, `build_runner ^2.4.15` |
+| UI | `introduction_screen`, `lottie`, `animate_do`, `toastification`, `loading_animation_widget`, `fl_chart`, `flutter_svg`, `cached_network_image`, `syncfusion_flutter_datepicker`, `qr_flutter`, `flutter_inappwebview`, `ionicons` |
+| Dev tooling | `device_preview ^1.2.0`, `flutter_launcher_icons ^0.12.0`, `flutter_lints ^6.0.0`, `lint ^2.8.0` |
+| Local package | `clean_arch_kit` (path `packages/clean_arch_kit`, not committed) |
 
----
+Platform folders exist for Android, iOS, web, macOS, Linux and Windows. None of them has been verified to build, because dependency resolution fails first.
 
-## 🚀 Getting Started
+## Getting started
 
 ### Prerequisites
 
-Ensure you have the Flutter SDK installed. This template is designed for **Flutter SDK (June 2026 update)** and newer.
+- A Flutter SDK whose Dart version satisfies `>=3.5.0 <4.0.0`.
+- The `clean_arch_kit` package at `packages/clean_arch_kit`. **This is not in the repository.** Until it is added, the steps below stop at `flutter pub get`.
+
+### Install and run
 
 ```shell
-flutter --version
+git clone https://github.com/Syf-Almjd/flutter_clean_coded.git
+cd flutter_clean_coded
+
+# Requires packages/clean_arch_kit to be present (see Known issues)
+flutter pub get
+
+# Regenerate Freezed / json_serializable code after changing models
+dart run build_runner build --delete-conflicting-outputs
+
+flutter run
 ```
 
-### Installation
+Runtime configuration is read from `.env` (bundled as an asset and loaded in `AppConfigSetup`). The committed file only holds placeholders:
 
-1. **Clone the repository**:
-   ```shell
-   git clone https://github.com/Syf-Almjd/flutter_clean_coded.git
-   cd flutter_clean_coded
-   ```
+```dotenv
+API_URL=https://api.example.com
+API_KEY=your_api_key_here
+APP_ENV=development
+```
 
-2. **Retrieve package dependencies**:
-   ```shell
-   flutter pub get
-   ```
+`API_URL` becomes `AppNetworkConstants.baseApiUrl`.
 
-3. **Generate code assets (Freezed & JSON Serializables)**:
-   ```shell
-   dart run build_runner build --delete-conflicting-outputs
-   ```
-
-4. **Launch the application**:
-   ```shell
-   flutter run
-   ```
-
----
-
-## 🧪 Testing
-
-This project leverages TDD (Test-Driven Development) layout structures. Running the unit and widget tests is straightforward:
+### Analyze and test
 
 ```shell
+flutter analyze
 flutter test
 ```
 
+There is no `test/` directory yet, so `flutter test` has nothing to run (see [Testing](#testing)).
+
+## Project structure
+
+```text
+lib/
+├── main.dart                       # AppBootstrap.init() then runApp(DevicePreview(MyApp))
+├── app/
+│   ├── app.dart                    # MyApp: MultiBlocProvider + MaterialApp.router
+│   ├── bootstrap.dart              # Startup sequence and global BlocProviders
+│   ├── di/
+│   │   ├── service_locator.dart    # GetIt registrations
+│   │   └── setup/                  # config, exception, firebase (stub), notifications
+│   ├── l10n/                       # app_localizations.dart, locale_cubit.dart, languages/
+│   ├── observers/                  # app_bloc_observer.dart
+│   ├── router/                     # app_router.dart (GoRouter)
+│   └── theme/                      # colors, fonts, text styles, theme
+├── core/
+│   ├── constants/                  # assets, constants, lists, strings
+│   ├── enums/                      # app_enums.dart
+│   ├── extensions/                 # app_extensions.dart
+│   └── network/                    # api_client.dart, network_constants.dart, exception/
+├── shared/
+│   ├── models/                     # image_model.dart
+│   ├── navigation/                 # navi_cubit.dart, navi_state.dart
+│   ├── services/                   # local/ (prefs, secure storage), remote/ (response models, firebase)
+│   ├── utils/                      # globals.dart, local_constants.dart
+│   └── widgets/                    # common components, error view, webview, date pickers, QR, ...
+└── features/
+    ├── app_shell/presentation/     # /app placeholder PageView
+    ├── auth/
+    │   ├── data/                   # datasources, models, repositories
+    │   ├── domain/                 # entities, repositories, usecases
+    │   └── presentation/           # cubit, pages, widgets
+    ├── intro/presentation/         # onboarding
+    ├── notifications/domain/       # toggle helpers
+    └── splash/presentation/        # splash and loading screens
+```
+
+Other files at the root:
+
+- `init.txt`: the author's setup notes (new project, Firebase, release signing, iOS build, Shorebird).
+- `ToDo.txt`: a short checklist for starting a new project from this template.
+- `shorebird.sh`: Shorebird release commands.
+- `.env`: placeholder runtime configuration.
+
+## Security considerations
+
+What the code does today:
+
+- `SecureStorageDatabase` wraps `flutter_secure_storage` for sensitive values, and DI registers it as `SecureStorage`.
+- `printC` (in `widgets_builder.dart`) only prints when `!kReleaseMode`. HTTP logging in `ApiClient.addInterceptors` is also turned on only outside release mode.
+- API settings come from `.env` rather than being hard-coded. The committed `.env` holds placeholders only.
+
+Things to watch:
+
+- `.env` is listed as a Flutter asset, so every value in it ends up inside the built app. Do not put real secrets in it.
+- `UserUsecase.getUserToken()` reads the auth token from `SharedPreferences` (the plain local-storage service), not from secure storage.
+- `.env` is tracked in git. If you put real values in it, add it to `.gitignore` first.
+- `init.txt` suggests building release APKs with `--obfuscate --split-debug-info`. This is advice, not something the build is set up to do.
+
+## Testing
+
+There are no automated tests at the moment: the repository has no `test/` directory. No tests were added here because the project's dependencies cannot be resolved without `packages/clean_arch_kit`, so no test could compile or run.
+
+A CI workflow is included (`.github/workflows/ci.yml`). It runs `flutter pub get`, `flutter analyze` and `flutter test` when `packages/clean_arch_kit` is present. While the package is missing, it reports a warning and skips those steps instead of failing.
+
+Once the dependency is fixed, good first test targets are:
+
+- `getLocaleText` in `app/l10n/app_localizations.dart` (case-insensitive lookup, fallback to the key);
+- `LoginUseCase` and `AuthRepositoryImpl`, using a fake `AuthRemoteSource`;
+- `LocaleCubit.changeLocale` with an in-memory `LocalStorage`.
+
+## Limitations and known issues
+
+1. **Missing local package.** `clean_arch_kit` (path `packages/clean_arch_kit`) is not in the repository, so `flutter pub get`, `flutter analyze`, `flutter test` and `flutter run` all fail on a fresh clone. Nine files in `lib/` import it.
+2. **Imports with no matching dependency.** `firebase_core` (imported in `firebase_options.dart`), `path_provider` (imported in `widgets_builder.dart`) and `intl` are imported but are not direct dependencies in `pubspec.yaml`.
+3. **Missing assets.** `pubspec.yaml` declares the `poppins` font family from `assets/font/Poppins-*.ttf`, but `assets/font/` only has NotoSans files. It also lists `shorebird.yaml`, which does not exist. Expect asset errors at build time.
+4. **Android Firebase plugin without config.** `android/app/build.gradle` applies `com.google.gms.google-services`, but `google-services.json` is not committed.
+5. **Unreachable HTTP helpers.** The `get`, `post`, `put` and `delete` functions in `ApiClient` are nested inside `addInterceptors()`, so nothing else can call them.
+6. **DI type mismatch (not verified at runtime).** `service_locator.dart` registers the storage wrappers as the interfaces `LocalStorage` and `SecureStorage`. `local_storage_service.dart` looks them up as the concrete types `getIt<LocalStorageDatabase>()` and `getIt<SecureStorageDatabase>()`. GetIt matches on the registered type, so these lookups (used by `UserUsecase`) would probably throw.
+7. **Mocked auth.** Login returns a fixed mock token, and the Login button does not call `LoginUseCase`.
+8. **Leftover strings from other projects.** The translation maps and enums include strings and values from other apps (for example "LKE Group", "Booking Details", `FeedbackType.property`).
+9. **No tests and no `analysis_options.yaml`.** `flutter_lints` and `lint` are dev dependencies, but no `analysis_options.yaml` turns either rule set on.
+10. **No license file.** No `LICENSE` file has been committed, so default copyright applies.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and feature requests use the templates in `.github/ISSUE_TEMPLATE/`.
+
+## License
+
+This repository has no license file yet. Until the owner adds one, all rights are reserved by default.
+
 ---
 
-## 🛠️ Main Libraries Used
-
-- **State Management**: [flutter_bloc](https://pub.dev/packages/flutter_bloc)
-- **Routing**: [go_router](https://pub.dev/packages/go_router)
-- **Dependency Locator**: [get_it](https://pub.dev/packages/get_it)
-- **Network Handler**: [dio](https://pub.dev/packages/dio)
-- **Local Storage**: [shared_preferences](https://pub.dev/packages/shared_preferences) & [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage)
-- **System Logger**: [talker_flutter](https://pub.dev/packages/talker_flutter)
-- **Local Notifications**: [awesome_notifications](https://pub.dev/packages/awesome_notifications)
-- **Code Generation**: [freezed](https://pub.dev/packages/freezed) & [build_runner](https://pub.dev/packages/build_runner)
-
----
-
-## 📝 Changelog
-
-### v2.0.0 — Reorganization & Reactive Core Upgrades
-* **Structural Relocation**: Reorganized the repository to adhere to a strict `app/`, `core/`, `shared/`, `features/` modular folder layout.
-* **Deleted Legacy Code**: Dissolved the old `lib/src/` folder completely and updated all relative and package import statements.
-* **Cleaned Up Dependencies**: Resolved all static analysis compiler issues, leaving **0 static analysis compiler errors**.
-* **Locale State Management**: Created the `LocaleCubit` for dynamic locale switching and storage persistence. Enabled standard `BuildContext` extensions for localized lookups.
-* **GoRouter Integration**: Re-engineered `NaviCubit` to act as a GoRouter path wrapper, providing type-safe redirects and a hybrid GoRouter/Navigator popping handler.
-* **Restored Core Setups**: Configured and modernized standard setups (`firebase_setup`, `config_setup`, `notifications_setup`, `exception_setup`) inside `lib/app/di/setup/`.
-
----
-
-## 🌻 License
-
-This project is open-source software licensed under the [MIT License](LICENSE.md).
-
----
-
-
-
-
-<h4 align="center">Support Open Source Development</h4>
-
-<div align="center">
-
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=github)](https://github.com/sponsors/Syf-Almjd)
-
-</div>
-<p align="center">
-  Created with 💙 by <a href="https://github.com/Syf-Almjd">SaifAlmajd</a>
-</p>
+Maintained by [Saif Almajd](https://github.com/Syf-Almjd). You can also [sponsor on GitHub](https://github.com/sponsors/Syf-Almjd).
