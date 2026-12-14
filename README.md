@@ -1,19 +1,6 @@
-<h1 align="center">Flutter Clean Coded</h1>
+# Flutter Clean Coded
 
-<p align="center">
-  <b>A feature-first Clean Architecture starter for Flutter: BLoC/Cubit, GoRouter, GetIt DI, Dio, Freezed, localization and Firebase wiring, laid out for teams.</b>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Flutter-Dart%203.5%2B-02569B?logo=flutter&logoColor=white" alt="Flutter">
-  <img src="https://img.shields.io/badge/Architecture-Clean%20%2B%20Feature--First-FF6F00" alt="Architecture">
-  <img src="https://img.shields.io/badge/State-flutter__bloc-1389FD" alt="flutter_bloc">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Syf-Almjd/flutter_clean_coded" alt="License"></a>
-  <img src="https://img.shields.io/github/last-commit/Syf-Almjd/flutter_clean_coded" alt="Last commit">
-  <a href="https://github.com/Syf-Almjd/flutter_clean_coded/stargazers"><img src="https://img.shields.io/github/stars/Syf-Almjd/flutter_clean_coded?style=flat&logo=github" alt="Stars"></a>
-</p>
-
----
+A feature-first Clean Architecture starter for Flutter: BLoC/Cubit, GoRouter, GetIt DI, Dio, Freezed, localization and Firebase wiring, laid out for teams.
 
 ## What it is
 
@@ -164,12 +151,11 @@ Issues and pull requests are welcome. Please keep changes within the existing la
 
 MIT. See [LICENSE](LICENSE).
 
-## More projects
+## Other things I've built
 
-- [Ravel](https://github.com/Syf-Almjd/Ravel): zero-trust security gateway for LLM agents
-- [agentic-clean-coded](https://github.com/Syf-Almjd/agentic-clean-coded): template where people and AI agents ship together
-- [dart_secure](https://github.com/Syf-Almjd/dart_secure): Flutter security toolkit on pub.dev
-- [uiflow](https://github.com/Syf-Almjd/uiflow): Flutter UI toolkit on pub.dev
+- [Ravel](https://github.com/Syf-Almjd/Ravel), checks LLM prompts and answers
+- [fde-agent-kit](https://github.com/Syf-Almjd/fde-agent-kit), evals and failure rehearsal for agents
+- [webhook-relay](https://github.com/Syf-Almjd/webhook-relay), SSRF-safe webhook delivery, Spring Boot
 
 ## Author
 
