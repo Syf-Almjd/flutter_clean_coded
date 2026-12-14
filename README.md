@@ -1,239 +1,160 @@
-# <h2 align="center">Flutter Clean Architecture & Feature-First Engineered 🏗️</h2>
+<h1 align="center">Flutter Clean Coded</h1>
 
 <p align="center">
-  <a href="https://flutter.dev">
-    <img src="https://img.shields.io/badge/Flutter-June%202026-02569B?logo=flutter&style=for-the-badge" alt="Flutter Version">
-  </a>
-  <a href="https://pub.dev">
-    <img src="https://img.shields.io/badge/Architecture-Clean%20%26%20Feature--First-FF6F00?logo=dart&style=for-the-badge" alt="Architecture Style">
-  </a>
-  <a href="LICENSE.md">
-    <img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="MIT License">
-  </a>
-  <a href="https://github.com/Syf-Almjd">
-    <img src="https://img.shields.io/badge/Created%20By-SaifAlmajd-blue?style=for-the-badge&logo=github" alt="Created By">
-  </a>
+  <b>A feature-first Clean Architecture starter for Flutter: BLoC/Cubit, GoRouter, GetIt DI, Dio, Freezed, localization and Firebase wiring, laid out for teams.</b>
 </p>
-An enterprise-grade, highly scalable, clean, and modular Flutter application template structured according to modern Clean Architecture and Feature-First principles. Designed to support multiple development teams working in parallel.
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-Dart%203.5%2B-02569B?logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/Architecture-Clean%20%2B%20Feature--First-FF6F00" alt="Architecture">
+  <img src="https://img.shields.io/badge/State-flutter__bloc-1389FD" alt="flutter_bloc">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Syf-Almjd/flutter_clean_coded" alt="License"></a>
+  <img src="https://img.shields.io/github/last-commit/Syf-Almjd/flutter_clean_coded" alt="Last commit">
+  <a href="https://github.com/Syf-Almjd/flutter_clean_coded/stargazers"><img src="https://img.shields.io/github/stars/Syf-Almjd/flutter_clean_coded?style=flat&logo=github" alt="Stars"></a>
+</p>
 
 ---
 
+## What it is
 
-## 📖 Architectural Blueprint
+A reference project and starting template for building a Flutter app with a clear separation of concerns. Business capabilities live in self-contained `features/`, each split into `presentation`, `domain` and `data` layers, while app-wide wiring (router, DI, theme, localization) lives in `app/`, and reusable primitives in `core/` and `shared/`.
 
-This repository is designed around two core software engineering ideas:
-1. **Feature-First Structure**: All business capabilities are grouped into modular features. Grouping folders by feature makes it easy to scale codebases when adding/editing capabilities.
-2. **Clean Architecture inside Features**: Strict division between the presentation, domain, and data layers inside each feature module to isolate external data changes from business and UI layouts.
+It is meant to be cloned and adapted: rename the app, plug in your own backend and Firebase project, and add features alongside the included `auth`, `splash` and `intro` examples.
 
-```text
-graph TD
-    subgraph Feature Block
-        Presentation[Presentation Layer: Widgets / Pages / BLoC / Cubit]
-        Domain[Domain Layer: Entities / UseCases / Repositories Abstract]
-        Data[Data Layer: Models / Repositories Impl / DataSources]
-        
-        Presentation --> Domain
-        Data --> Domain
+> **Status: starter template, work in progress.** See [Known limitations](#known-limitations) before trying to build it.
+
+## Features
+
+- Feature-first modules with a Clean Architecture split (presentation / domain / data) - the `auth` feature is a full worked example (entities, repository interface and implementation, use case, remote data source, Freezed/JSON models, Cubit, pages).
+- **State management**: `flutter_bloc` Cubits plus a global `AppBlocObserver`.
+- **Routing**: `go_router` with a central route table (`/`, `/loading`, `/intro`, `/auth`, `/email-verification`, `/forgot-password`, `/change-password`, `/app`) and a `NaviCubit` wrapper that exposes type-safe navigation methods and a hybrid GoRouter/Navigator pop.
+- **Dependency injection**: `get_it` service locator (`ServiceLocator.init()`), with startup modules for Firebase, config, notifications and exception handling.
+- **Localization**: `LocaleCubit` persisting an `AppLocale` (English, Chinese, Italian dictionaries) and a `context.translate("...")` extension that rebuilds the app when the language changes.
+- **Networking**: `Dio` client with bearer-token headers and `pretty_dio_logger` in debug builds.
+- **Storage**: `shared_preferences` and `flutter_secure_storage` wrappers behind interfaces.
+- **UI extras**: onboarding (`introduction_screen`, Lottie/GIF animations), QR code generator, PDF, date pickers, in-app webview, connectivity handling, `device_preview` in non-release builds.
+- **Tooling**: Freezed + `json_serializable` code generation, `awesome_notifications`, `talker_flutter` logging, Shorebird helper script.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph App["app/ (wiring)"]
+        Router["router (GoRouter)"]
+        DI["di (GetIt + setup modules)"]
+        Theme["theme"]
+        L10n["l10n (LocaleCubit)"]
     end
-    
-    app([app/ wiring: router, DI, theme, l10n]) -.-> Feature Block
-    core([core/ universal primitives: api_client, exceptions]) -.-> Feature Block
-    shared([shared/ reusable UI, db service wrappers]) -.-> Feature Block
+
+    subgraph Feature["features/<name>"]
+        Pres["presentation: pages, widgets, Cubit"]
+        Dom["domain: entities, use cases, repository interfaces"]
+        Data["data: models, data sources, repository impl"]
+        Pres --> Dom
+        Data --> Dom
+    end
+
+    Core["core/ (constants, enums, extensions, network)"]
+    Shared["shared/ (widgets, storage services, navigation, models)"]
+
+    App --> Feature
+    Feature --> Core
+    Feature --> Shared
+    Data -->|"Dio / Firebase"| Backend[("Remote backend")]
 ```
 
----
+Dependencies point inward: `presentation` and `data` both depend on `domain`; `domain` knows nothing about Flutter widgets or HTTP.
 
-## 📁 Repository Directory Layout
+Login flow through the layers:
 
-The folder layout isolates system configuration, universal constants, shared components, and business features:
+```mermaid
+sequenceDiagram
+    participant UI as Auth page
+    participant C as UserAuthPageCubit
+    participant UC as LoginUseCase
+    participant R as AuthRepository (impl)
+    participant DS as AuthRemoteSource (Dio)
+    UI->>C: submit credentials
+    C->>UC: call(LoginParams)
+    UC->>R: login(email, password)
+    R->>DS: remote login request
+    DS-->>R: response / error
+    R-->>UC: ApiResult
+    UC-->>C: ApiResult
+    C-->>UI: emit state
+```
+
+### Project structure
 
 ```text
 lib/
 ├── main.dart
-│
-├── app/                         # App-wide wiring and setup
-│   ├── app.dart                 # Root MaterialApp configuration (Reactive Locale builder)
-│   ├── bootstrap.dart           # App initialization flow & global BLoC providers
-│   ├── di/
-│   │   ├── service_locator.dart # Central dependency injection container (GetIt)
-│   │   └── setup/               # Startup setup modules (Firebase, Exception hooks, etc.)
-│   ├── l10n/
-│   │   ├── app_localizations.dart # Core dictionary lookups and BuildContext extension
-│   │   ├── locale_cubit.dart    # Reactive language state machine and storage manager
-│   │   └── languages/           # Structured translation dictionary maps
-│   ├── observers/
-│   │   └── app_bloc_observer.dart # System-wide BLoC lifecycle logger
-│   ├── theme/
-│   │   ├── app_theme.dart       # Theme build initialization
-│   │   ├── app_colors.dart      # Design token colors
-│   │   ├── app_fonts.dart       # Design typography sizing
-│   │   └── app_text_styles.dart # Design typography styles
-│   └── router/
-│       └── app_router.dart      # GoRouter URL routes configuration
-│
-├── core/                        # Universal primitives (no features or logic)
-│   ├── network/
-│   │   ├── api_client.dart      # Global HTTP handler (Dio wrapper)
-│   │   └── network_constants.dart
-│   ├── constants/
-│   │   ├── app_assets.dart      # Static asset paths
-│   │   ├── app_constants.dart   # General application parameters
-│   │   ├── app_lists.dart       # Global lists config (supported lang names, etc.)
-│   │   └── local_constants.dart # LocalStorage keys config
-│   ├── enums/
-│   │   └── app_enums.dart       # Shared enum types (AppLocale, NotificationsType)
-│   ├── extensions/
-│   │   └── app_extensions.dart  # Native types convenience extensions
-│   └── errors/
-│       └── failure.dart         # Pure domain failure classifications
-│
-├── shared/                      # Truly reusable UI widgets and database services
-│   ├── models/                  # App-wide generic models (ImageModel, response envelopes)
-│   ├── services/                # Local database wrappers (SharedPreferences, SecureStorage)
-│   ├── widgets/                 # Reusable layout templates, custom loaders, custom buttons
-│   └── helpers/                 # Independent helper code (maps, webviews, dates)
-│       └── navigation/
-│           ├── navi_cubit.dart  # Enhanced GoRouter-based navigation state container
-│           └── navi_state.dart
-│
-└── features/                    # Feature modules (Feature-First + Clean Architecture)
-    ├── auth/                    # Complete Auth feature example
-    │   ├── data/
-    │   │   ├── datasources/     # Remote and local credential retrieval sources
-    │   │   ├── models/          # Serializable models (JSON parser, Freezed schemas)
-    │   │   └── repositories/    # Repo implementations translating raw data models
-    │   ├── domain/
-    │   │   ├── entities/        # Pure entity definitions (e.g. UserEntity)
-    │   │   ├── repositories/    # Interfaces specifying database behavior
-    │   │   └── usecases/        # Single-responsibility logic units (Login, User Usecases)
-    │   └── presentation/
-    │       ├── cubit/           # State controllers (UserAuthPageCubit)
-    │       ├── pages/           # Base feature pages (Authentication, Passwords, etc.)
-    │       └── widgets/         # Custom feature views (LoginForm, SignupForm)
-    ├── splash/                  # Splash animations and initial load UI
-    ├── intro/                   # App onboarding screens
-    ├── settings/                # User preferences and user profiles
-    ├── feedback/                # In-app user issue reporting
-    └── notifications/           # Awesome Notifications setup
+├── app/                  # app.dart, bootstrap.dart, di/, l10n/, observers/, router/, theme/
+├── core/                 # constants/, enums/, extensions/, network/ (api client, error handling)
+├── shared/               # models/, navigation/ (NaviCubit), services/ (local, remote, firebase), widgets/, utils/
+└── features/
+    ├── app_shell/        # module router after login
+    ├── auth/             # data/ domain/ presentation/ (worked example)
+    ├── intro/            # onboarding
+    ├── notifications/    # notification use case
+    └── splash/
 ```
 
----
+## Tech stack
 
-## ⚡ Key Enhanced Subsystems
+| Concern | Library |
+| --- | --- |
+| Framework | Flutter / Dart (SDK `>=3.5.0 <4.0.0`) |
+| State | `flutter_bloc`, `equatable` |
+| Routing | `go_router` |
+| DI | `get_it` |
+| Networking | `dio`, `pretty_dio_logger`, `internet_connection_checker_plus` |
+| Models / codegen | `freezed`, `json_serializable`, `build_runner` |
+| Storage | `shared_preferences`, `flutter_secure_storage` |
+| Security | `dart_secure` (author's package) |
+| Logging | `talker_flutter` |
+| Notifications | `awesome_notifications` |
+| UI | `lottie`, `animate_do`, `fl_chart`, `flutter_svg`, `cached_network_image`, `toastification` |
 
-### 1. Dynamic Localization (l10n) Engine
-Translations are designed to be reactive, persistent, and easy to consume:
-- **`LocaleCubit`**: Governs current `AppLocale` states, automatically saving and loading preferences to/from the device's storage using `SharedPreferences`.
-- **Reactive Build Extension**: Added a `BuildContext` extension so you can write:
-  ```dart
-  Text(context.translate("Verify Email"))
-  ```
-  This automatically registers the widget to rebuild dynamically when the language changes.
-- **Root-level Rebuild**: Wrapped the root `MaterialApp.router` in a `BlocBuilder` responding to `LocaleCubit` changes. When a user switches languages, the entire app UI instantly updates.
+## Getting started
 
-### 2. Unified Navigation Controller
-Navigation is centralized and managed within the application state:
-- **`NaviCubit`**: Centralizes GoRouter paths into descriptive, type-safe actions:
-  ```dart
-  NaviCubit.get(context).navigateToChangePassword(context, email: "test@example.com", isAnon: true);
-  ```
-- **Hybrid Popping System**: Refactored `pop` routing to dynamically check if the GoRouter stack can pop (`router.canPop()`), falling back automatically to the standard `Navigator.pop(context)` when dismissing modals, sheets, or dialogs.
-- **State Emitted Transitions**: Emits distinct `NaviState` states (e.g., `PagePushed`, `PagePopped`) for easy integration with analytics and navigation logging.
+Prerequisites: Flutter SDK with Dart `>=3.5.0`, an IDE, and (for Firebase features) your own Firebase project.
 
-### 3. Dependency Injection (DI)
-Managed cleanly using `GetIt` via a service locator setup:
-- Configured at `lib/app/di/service_locator.dart` where services, network layers, and feature-specific repositories/use cases are registered.
-- Keeps classes mockable and simple to instantiate during testing.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Ensure you have the Flutter SDK installed. This template is designed for **Flutter SDK (June 2026 update)** and newer.
-
-```shell
-flutter --version
+```bash
+git clone https://github.com/Syf-Almjd/flutter_clean_coded.git
+cd flutter_clean_coded
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter run
 ```
 
-### Installation
+### Configuration
 
-1. **Clone the repository**:
-   ```shell
-   git clone https://github.com/Syf-Almjd/flutter_clean_coded.git
-   cd flutter_clean_coded
-   ```
+- **Environment**: the app loads a `.env` file (`API_URL`, `API_KEY`, `APP_ENV`). Replace the values with your own; never commit real secrets.
+- **Firebase**: `lib/shared/services/remote/firebase/firebase_options.dart` contains client configuration for the original author's Firebase project. `Firebase.initializeApp` is currently commented out in `lib/app/di/setup/app_firebase_setup.dart`; to use Firebase, supply your own project (for example with `flutterfire configure`), replace this file and re-enable the call.
+- **App name and icons**: see [`init.txt`](init.txt) for the project-setup checklist (rename, icons via `flutter_launcher_icons`, Firebase, Shorebird).
 
-2. **Retrieve package dependencies**:
-   ```shell
-   flutter pub get
-   ```
+## Known limitations
 
-3. **Generate code assets (Freezed & JSON Serializables)**:
-   ```shell
-   dart run build_runner build --delete-conflicting-outputs
-   ```
+- `pubspec.yaml` declares `clean_arch_kit` as a local path dependency (`packages/clean_arch_kit`), and the code imports it (`ApiResult`, `UseCase`, `BaseRepository`, `LocalStorage`, `AppLogger`). That package directory is **not included in this repository**, so `flutter pub get` will not resolve until you provide it.
+- `pubspec.yaml` also lists `shorebird.yaml` as an asset; it is generated by `shorebird init` and is not committed.
+- There is no `test/` directory yet.
 
-4. **Launch the application**:
-   ```shell
-   flutter run
-   ```
+## Roadmap
 
----
+- Vendor or replace the `clean_arch_kit` dependency so the template builds out of the box.
+- Add unit tests for the use cases and Cubits of the `auth` feature.
+- Add example features beyond authentication.
 
-## 🧪 Testing
+## Contributing
 
-This project leverages TDD (Test-Driven Development) layout structures. Running the unit and widget tests is straightforward:
+Issues and pull requests are welcome. Please keep changes within the existing layer boundaries (presentation / domain / data) and run `flutter analyze` before opening a PR.
 
-```shell
-flutter test
-```
+## License
 
----
+MIT. See [LICENSE](LICENSE).
 
-## 🛠️ Main Libraries Used
+## Author
 
-- **State Management**: [flutter_bloc](https://pub.dev/packages/flutter_bloc)
-- **Routing**: [go_router](https://pub.dev/packages/go_router)
-- **Dependency Locator**: [get_it](https://pub.dev/packages/get_it)
-- **Network Handler**: [dio](https://pub.dev/packages/dio)
-- **Local Storage**: [shared_preferences](https://pub.dev/packages/shared_preferences) & [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage)
-- **System Logger**: [talker_flutter](https://pub.dev/packages/talker_flutter)
-- **Local Notifications**: [awesome_notifications](https://pub.dev/packages/awesome_notifications)
-- **Code Generation**: [freezed](https://pub.dev/packages/freezed) & [build_runner](https://pub.dev/packages/build_runner)
-
----
-
-## 📝 Changelog
-
-### v2.0.0 — Reorganization & Reactive Core Upgrades
-* **Structural Relocation**: Reorganized the repository to adhere to a strict `app/`, `core/`, `shared/`, `features/` modular folder layout.
-* **Deleted Legacy Code**: Dissolved the old `lib/src/` folder completely and updated all relative and package import statements.
-* **Cleaned Up Dependencies**: Resolved all static analysis compiler issues, leaving **0 static analysis compiler errors**.
-* **Locale State Management**: Created the `LocaleCubit` for dynamic locale switching and storage persistence. Enabled standard `BuildContext` extensions for localized lookups.
-* **GoRouter Integration**: Re-engineered `NaviCubit` to act as a GoRouter path wrapper, providing type-safe redirects and a hybrid GoRouter/Navigator popping handler.
-* **Restored Core Setups**: Configured and modernized standard setups (`firebase_setup`, `config_setup`, `notifications_setup`, `exception_setup`) inside `lib/app/di/setup/`.
-
----
-
-## 🌻 License
-
-This project is open-source software licensed under the [MIT License](LICENSE.md).
-
----
-
-
-
-
-<h4 align="center">Support Open Source Development</h4>
-
-<div align="center">
-
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=github)](https://github.com/sponsors/Syf-Almjd)
-
-</div>
-<p align="center">
-  Created with 💙 by <a href="https://github.com/Syf-Almjd">SaifAlmajd</a>
-</p>
+**Saif Almajd** - full-stack, Flutter and AI engineer.
+[GitHub](https://github.com/Syf-Almjd) | [LinkedIn](https://www.linkedin.com/in/saif-almajd/)
