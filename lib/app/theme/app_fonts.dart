@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class FontConstants {
-  static const String fontFamily = "poppins";
+  static const String fontFamily = "NotoSans";
 }
 
 class AppFontWeight {

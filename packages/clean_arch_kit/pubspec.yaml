@@ -1,0 +1,13 @@
+name: clean_arch_kit
+description: Small local package with the Clean Architecture base types this template uses.
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.1
+  talker_flutter: ^4.0.0
