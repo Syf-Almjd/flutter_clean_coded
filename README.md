@@ -164,6 +164,13 @@ Issues and pull requests are welcome. Please keep changes within the existing la
 
 MIT. See [LICENSE](LICENSE).
 
+## More projects
+
+- [Ravel](https://github.com/Syf-Almjd/Ravel): zero-trust security gateway for LLM agents
+- [agentic-clean-coded](https://github.com/Syf-Almjd/agentic-clean-coded): template where people and AI agents ship together
+- [dart_secure](https://github.com/Syf-Almjd/dart_secure): Flutter security toolkit on pub.dev
+- [uiflow](https://github.com/Syf-Almjd/uiflow): Flutter UI toolkit on pub.dev
+
 ## Author
 
 **Saif Almajd** - full-stack, Flutter and AI engineer.
