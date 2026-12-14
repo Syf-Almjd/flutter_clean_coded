@@ -143,7 +143,7 @@ flutter run -d chrome
 
 - Only the web target is verified (Flutter 3.38.5, Dart 3.10.4). Android, iOS, macOS, Linux and Windows builds have not been tried, and the repository does not track Xcode project files, desktop `CMakeLists.txt` files or a Gradle wrapper. Expect to regenerate those (for example with `flutter create .`) before building them.
 - The web build is JavaScript only: `flutter_secure_storage_web` does not compile to Wasm.
-- Login is a stub. `AuthRemoteSourceImpl` returns a mock token after a short delay.
+- Login is not wired up. The Login button goes straight to `/app` without calling `LoginUseCase` (the sequence diagram above shows the intended flow), and `AuthRemoteSourceImpl` returns a mock token after a short delay.
 - Some constants in `lib/core/constants/app_assets.dart` point at images that are not in the repository, including ones used on the authentication, password and email-verification screens.
 - `getLocalStorageService()` and `getSecureStorageService()` ask the service locator for concrete classes, but only the `LocalStorage` and `SecureStorage` interfaces are registered, so they throw if called (for example through `UserUsecase`).
 - Tests cover only the login use case and repository.
